@@ -1,0 +1,296 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台股操盤室</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11110e;color:#ddd5c4;font-family:Arial,sans-serif}
+main{max-width:900px;margin:auto;padding:10px}
+header{display:flex;justify-content:space-between;align-items:center;color:#dfbd70;border-bottom:2px solid #8e682d;padding:12px 0}
+h2{margin:8px 0}
+small{color:#999}
+.row{display:flex;gap:5px;margin:8px 0}
+button,select,input{background:#393226;color:#eee1c5;border:1px solid #786345;border-radius:4px;padding:12px 5px;font-size:14px}
+button{flex:1;cursor:pointer}
+button:active{filter:brightness(1.4)}
+canvas{width:100%;height:420px;background:#141410;display:block}
+.buy{background:#b83b36;color:white;font-size:21px}
+.sell{background:#21855c;color:white;font-size:21px}
+.flat{background:#343434}
+.panel{background:#211e17;padding:12px;border:1px solid #59482c}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
+.up{color:#ef5c55}
+.down{color:#36b987}
+input{width:90px}
+#log{font-size:12px;max-height:130px;overflow:auto}
+</style>
+</head>
+<body>
+<main>
+<header>
+<b>TRADE ARENA｜台股操盤室</b>
+<span id="clock"></span>
+</header>
+<small>模擬行情・非真實市場資料</small>
+<h2>???? <span id="price"></span></h2>
+<div class="row">
+<select id="period" onchange="draw()">
+<option value="0">分時</option>
+<option value="1" selected>1分K</option>
+<option value="3">3分K</option>
+<option value="5">5分K</option>
+<option value="15">15分K</option>
+<option value="30">30分K</option>
+<option value="60">60分K</option>
+<option value="270">日K</option>
+</select>
+<button onclick="ma=!ma;draw()">均線</button>
+<button onclick="mac=!mac;draw()">MACD</button>
+<button onclick="reset()">重新回放</button>
+</div>
+<small>MA5／MA10／MA20／MA60</small>
+<canvas id="chart"></canvas>
+<div class="panel">
+<small>總資產 TWD</small>
+<h2 id="equity">1,000,000</h2>
+<div class="stats">
+<span>已實現：<b id="real">0</b></span>
+<span>未實現：<b id="unreal">0</b></span>
+<span>持倉：<b id="position">空手</b></span>
+<span>均價：<b id="avg">0</b></span>
+<span>可用：<b id="cash">0</b></span>
+<span>勝率：<b id="win">0%</b></span>
+</div>
+</div>
+<div class="row">
+<button onclick="qty.value=Math.max(1,+qty.value-100)">−</button>
+<input id="qty" type="number" min="1" value="1000">
+<button onclick="qty.value=+qty.value+100">＋</button>
+<button onclick="ratio(.25)">25%</button>
+<button onclick="ratio(.5)">50%</button>
+<button onclick="ratio(1)">全押</button>
+</div>
+<div class="row">
+<button class="sell" onclick="order(-1)">▼ 放空</button>
+<button class="flat" onclick="closeAll()">平倉</button>
+<button class="buy" onclick="order(1)">▲ 買進</button>
+</div>
+<div class="row">
+<button id="play" onclick="toggle()">播放</button>
+<button onclick="step()">下一根</button>
+<select id="speed" onchange="restartTimer()">
+<option value="1">1×</option>
+<option value="2">2×</option>
+<option value="4">4×</option>
+<option value="8">8×</option>
+<option value="16">16×</option>
+<option value="32">32×</option>
+</select>
+</div>
+<div class="panel">
+<b>交易紀錄</b>
+<div id="log"></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$("chart"),ctx=canvas.getContext("2d");
+const qty=$("qty");
+let data=[],idx=5400,ma=true,mac=true;
+let pos=0,avg=0,real=0,wins=0,trades=0;
+let timer=null,capital=1000000;
+let seed=8039;
+function rnd(){
+ seed=(seed*1664525+1013904223)>>>0;
+ return seed/4294967296;
+}
+function generate(){
+ data=[];seed=8039;
+ let p=293;
+ for(let i=0;i<5670;i++){
+ let o=p;
+ let drift=i>=5400?-.09:0;
+ p=Math.max(30,p+(rnd()-.5)*2+drift);
+ data.push({o:o,c:p,h:Math.max(o,p)+rnd(),
+ l:Math.min(o,p)-rnd(),v:Math.floor(rnd()*800+30)});
+ }
+}
+function current(){return data[idx].c}
+function unreal(){return pos*(current()-avg)}
+function equity(){return capital+real+unreal()}
+function available(){
+ return Math.max(0,equity()-Math.abs(pos)*current());
+}
+function fmt(n){return Math.round(n).toLocaleString("en-US")}
+function ratio(r){
+ qty.value=Math.max(1,Math.floor(available()*r/(current()*1.001425)));
+}
+function record(s){
+ let d=document.createElement("div");
+ d.textContent=$("clock").textContent+" "+s;
+ $("log").prepend(d);
+}
+function order(side){
+ let n=Math.floor(Number(qty.value));
+ if(!Number.isFinite(n)||n<=0)return;
+ let p=current();
+ if(pos*side<0){
+ let closing=Math.min(n,Math.abs(pos));
+ let gain=closing*(p-avg)*Math.sign(pos);
+ let fee=closing*p*(pos>0?.002925:.001425);
+ real+=gain-fee;
+ trades++;if(gain-fee>0)wins++;
+ pos+=side*closing;
+ n-=closing;
+ if(!pos)avg=0;
+ record("減倉 "+closing+" 股");
+ }
+ if(n>0){
+ if(n*p*1.001425>available()){
+ record("可用資金不足");draw();return;
+ }
+ avg=(Math.abs(pos)*avg+n*p)/(Math.abs(pos)+n);
+ pos+=side*n;
+ real-=n*p*(side>0?.001425:.002925);
+ record((side>0?"買進 ":"放空 ")+n+" 股 @ "+p.toFixed(2));
+ }
+ draw();
+}
+function closeAll(){
+ if(!pos)return;
+ qty.value=Math.abs(pos);
+ order(-Math.sign(pos));
+}
+function update(){
+ let p=current(),m=idx%270;
+ $("clock").textContent=String(9+Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+ $("price").textContent=p.toFixed(2);
+ $("equity").textContent=fmt(equity());
+ $("real").textContent=fmt(real);
+ $("unreal").textContent=fmt(unreal());
+ $("position").textContent=pos===0?"空手":(pos>0?"多單 ":"空單 ")+Math.abs(pos)+"股";
+ $("avg").textContent=avg.toFixed(2);
+ $("cash").textContent=fmt(available());
+ $("win").textContent=trades?(wins/trades*100).toFixed(1)+"%":"0%";
+ for(let id of ["real","unreal"]){
+ $(id).className=Number($(id).textContent.replace(/,/g,""))>=0?"up":"down";
+ }
+}
+function bars(){
+ let k=Number($("period").value)||1,a=[];
+ for(let i=0;i<=idx;i+=k){
+ let b=data.slice(i,Math.min(i+k,idx+1));
+ a.push({o:b[0].o,c:b[b.length-1].c,
+ h:Math.max(...b.map(x=>x.h)),
+ l:Math.min(...b.map(x=>x.l)),
+ v:b.reduce((s,x)=>s+x.v,0)});
+ }
+ return a;
+}
+function draw(){
+ update();
+ let w=canvas.clientWidth,h=420,dpr=devicePixelRatio||1;
+ canvas.width=w*dpr;canvas.height=h*dpr;
+ ctx.scale(dpr,dpr);
+ let all=bars(),a=all.slice(-65),offset=all.length-a.length;
+ let cw=w-52,dx=cw/a.length;
+ let top=15,bottom=260;
+ let hi=Math.max(...a.map(b=>b.h));
+ let lo=Math.min(...a.map(b=>b.l));
+ let pad=(hi-lo)*.1||1;
+ hi+=pad;lo-=pad;
+ const y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
+ function line(points,color){
+ ctx.strokeStyle=color;ctx.lineWidth=1.2;
+ ctx.beginPath();
+ points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
+ ctx.stroke();
+ }
+ ctx.font="11px Arial";
+ for(let i=0;i<6;i++){
+ let p=hi-(hi-lo)*i/5,Y=y(p);
+ line([[0,Y],[cw,Y]],"#343129");
+ ctx.fillStyle="#aaa18d";
+ ctx.fillText(p.toFixed(1),cw+4,Y+4);
+ }
+ let vmax=Math.max(...a.map(b=>b.v));
+ a.forEach((b,i)=>{
+ let x=i*dx+dx/2;
+ let color=b.c>=b.o?"#e85b53":"#30a879";
+ ctx.fillStyle=color;ctx.strokeStyle=color;
+ if(Number($("period").value)!==0){
+ ctx.beginPath();ctx.moveTo(x,y(b.h));
+ ctx.lineTo(x,y(b.l));ctx.stroke();
+ ctx.fillRect(x-dx*.32,Math.min(y(b.o),y(b.c)),dx*.64,Math.max(1,Math.abs(y(b.o)-y(b.c))));
+ }
+ let vh=b.v/vmax*53;
+ ctx.fillRect(x-dx*.32,330-vh,dx*.64,vh);
+ });
+ if(Number($("period").value)===0)
+ line(a.map((b,i)=>[i*dx+dx/2,y(b.c)]),"#dfbd70");
+ if(ma){
+ [5,10,20,60].forEach((n,j)=>{
+ let points=[];
+ a.forEach((b,i)=>{
+ let end=offset+i+1;
+ if(end>=n){
+ let v=all.slice(end-n,end).reduce((s,b)=>s+b.c,0)/n;
+ points.push([i*dx+dx/2,y(v)]);
+ }
+ });
+ ctx.save();
+ ctx.beginPath();ctx.rect(0,top,cw,bottom-top);ctx.clip();
+ line(points,["#c2c7dc","#ae80be","#6c9d91","#e5b74f"][j]);
+ ctx.restore();
+ });
+ }
+ ctx.fillStyle="#aaa18d";
+ ctx.fillText("成交量",cw+3,310);
+ if(mac){
+ let e12=all[0].c,e26=e12,dea=0;
+ let m=all.map(b=>{
+ e12+=(b.c-e12)*2/13;
+ e26+=(b.c-e26)*2/27;
+ let dif=e12-e26;
+ dea+=(dif-dea)*2/10;
+ return {dif,dea,hist:(dif-dea)*2};
+ }).slice(-a.length);
+ let max=Math.max(.01,...m.flatMap(b=>[Math.abs(b.dif),Math.abs(b.dea),Math.abs(b.hist)]));
+ let mid=378,scale=32/max;
+ line([[0,mid],[cw,mid]],"#444");
+ m.forEach((b,i)=>{
+ ctx.fillStyle=b.hist>=0?"#d75049":"#25966e";
+ ctx.fillRect(i*dx,Math.min(mid,mid-b.hist*scale),dx*.65,Math.abs(b.hist*scale));
+ });
+ line(m.map((b,i)=>[i*dx+dx/2,mid-b.dif*scale]),"#e5b74f");
+ line(m.map((b,i)=>[i*dx+dx/2,mid-b.dea*scale]),"#a0a8d2");
+ ctx.fillStyle="#aaa18d";ctx.fillText("MACD",cw+3,380);
+ }
+}
+function step(){
+ if(idx<data.length-1)idx++;
+ else{stop();record("今日行情已播放完畢");}
+ draw();
+}
+function stop(){
+ clearInterval(timer);timer=null;$("play").textContent="播放";
+}
+function toggle(){
+ if(timer){stop();return;}
+ if(idx>=data.length-1)return;
+ timer=setInterval(step,1000/Number($("speed").value));
+ $("play").textContent="暫停";
+}
+function restartTimer(){if(timer){stop();toggle();}}
+function reset(){
+ stop();idx=5400;pos=0;avg=0;real=0;
+ wins=0;trades=0;$("log").innerHTML="";draw();
+}
+generate();draw();
+window.addEventListener("resize",draw);
+</script>
+</body>
+</html>
