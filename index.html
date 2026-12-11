@@ -26,7 +26,7 @@ canvas{width:100%;height:420px;background:#141410;display:block}
 .down{color:#36b987}
 input{width:90px}
 #log{font-size:12px;max-height:130px;overflow:auto}
-</style>
+body{background:#101722;color:#e2e8f0}header{color:#dbeafe;border-color:#334155}.panel{background:#172232;border-color:#334155}button,select,input{background:#243247;color:#e2e8f0;border-color:#475569}canvas{background:#101722}.buy{background:#b83240}.sell{background:#16805b}small{color:#94a3b8}</style>
 </head>
 <body>
 <main>
@@ -34,19 +34,9 @@ input{width:90px}
 <b>TRADE ARENA｜台股操盤室</b>
 <span id="clock"></span>
 </header>
-<div class="panel"><div class="row" style="flex-wrap:wrap"><input id="stock" value="2330" list="stocks" placeholder="股票代號"><datalist id="stocks"></datalist><input id="date" type="date" value="2026-12-10" style="width:auto"><button id="load" onclick="loadReal()">載入真實日K</button><button onclick="loadSim()">模擬分K</button></div><div class="row"><input id="token" type="password" placeholder="FinMind Token（選填）" style="width:100%" autocomplete="off"></div><small id="status">上市股票・真實行情尚未載入</small><div><small>若連線受限，可匯入 FinMind JSON：</small><input type="file" accept=".json,application/json" style="width:100%" onchange="importReal(this.files[0])"></div></div>
-<h2><span id="symbol">????</span> <span id="price"></span></h2>
+<div class="panel"><div class="row"><button id="load" onclick="loadReal()">隨機新行情</button><button onclick="reveal()">揭曉股票與日期</button><button id="margin" onclick="margin=!margin;draw()">融資：關</button></div><input id="token" type="password" placeholder="FinMind Token（選填）" style="width:100%" autocomplete="off"><small id="status">等待真實行情</small></div><h2><span id="symbol">????</span> <span id="price"></span></h2>
 <div class="row">
-<select id="period" onchange="draw()">
-<option value="0">分時</option>
-<option value="1" selected>1分K</option>
-<option value="3">3分K</option>
-<option value="5">5分K</option>
-<option value="15">15分K</option>
-<option value="30">30分K</option>
-<option value="60">60分K</option>
-<option value="270">日K</option>
-</select>
+<select id="period"><option value="270">日K</option></select>
 <button onclick="ma=!ma;draw()">均線</button>
 <button onclick="mac=!mac;draw()">MACD</button>
 <button onclick="reset()">重新回放</button>
@@ -102,14 +92,11 @@ const qty=$("qty");
 let data=[],idx=5400,ma=true,mac=true;
 let pos=0,avg=0,real=0,wins=0,trades=0;
 let timer=null,capital=1000000;
-let seed=8039, realMode=false, startIdx=5400, loading=false;
+let seed=8039,realMode=true,startIdx=0,loading=false,margin=false,marks=[],stockId="",shown=false,pool=[];
 const api="https://api.finmindtrade.com/api/v4/data";
 async function request(dataset,params={}){const q=new URLSearchParams({dataset,...params});if($("token").value.trim())q.set("token",$("token").value.trim());const res=await fetch(api+"?"+q);if(!res.ok)throw Error("HTTP "+res.status);const j=await res.json();if(j.status!==200||!Array.isArray(j.data))throw Error(j.msg||"資料格式錯誤");return j.data;}
-async function stockList(){try{const a=await request("TaiwanStockInfo");$("stocks").replaceChildren(...a.filter(x=>x.type==="twse").map(x=>{const o=document.createElement("option");o.value=x.stock_id;o.label=x.stock_name;return o;}));}catch(e){$("status").textContent+="；股票清單未載入，可手動輸入代號";}}
-function applyReal(rows){const id=$("stock").value.trim(),date=$("date").value;const a=rows.filter(x=>String(x.stock_id)===id).map(x=>({date:x.date,o:Number(x.open),h:Number(x.max),l:Number(x.min),c:Number(x.close),v:Number(x.Trading_Volume)})).filter(x=>x.date&&[x.o,x.h,x.l,x.c,x.v].every(Number.isFinite)&&x.c>0&&x.v>=0).sort((a,b)=>a.date.localeCompare(b.date));const unique=[...new Map(a.map(x=>[x.date,x])).values()];const first=unique.findIndex(x=>x.date>=date);if(first<60)throw Error("指定日期沒有行情或前期資料不足（至少60日）");stop();data=unique;realMode=true;startIdx=first-1;$("period").value="270";for(const o of $("period").options)o.disabled=o.value!=="270";$("symbol").textContent=id;$("status").textContent="FinMind 真實日K｜首根回放 "+unique[first].date+"｜目前顯示前一交易日收盤；下單以目前收盤價模擬";reset();}
-async function loadReal(){if(loading)return;loading=true;stop();$("load").disabled=true;$("status").textContent="載入中…";try{const date=$("date").value,id=$("stock").value.trim();if(!date||!/^\d{4,6}$/.test(id))throw Error("請輸入股票代號及日期");const d=new Date(date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-400);const start=d.toISOString().slice(0,10);const end=new Date().toISOString().slice(0,10);applyReal(await request("TaiwanStockPrice",{data_id:id,start_date:start,end_date:end}));}catch(e){$("status").textContent="載入失敗："+e.message+"；保留原行情，可重試或匯入JSON";}finally{loading=false;$("load").disabled=false;}}
-async function importReal(file){if(!file)return;try{const j=JSON.parse(await file.text());applyReal(Array.isArray(j)?j:j.data);}catch(e){$("status").textContent="匯入失敗："+e.message;}}
-function loadSim(){if(loading)return;realMode=false;startIdx=5400;for(const o of $("period").options)o.disabled=false;$("period").value="1";$("symbol").textContent="????";$("status").textContent="模擬行情・非真實市場資料";generate();reset();}
+function reveal(){if(data.length&&!loading){stop();shown=true;draw();}}
+async function loadReal(){if(loading)return;loading=true;stop();$("load").disabled=true;$("status").textContent="載入真實行情中…";try{if(!pool.length)pool=(await request("TaiwanStockInfo")).filter(x=>x.type==="twse"&&/^[1-9][0-9]{3}$/.test(x.stock_id));if(!pool.length)throw Error("無上市股票清單");let id=pool[Math.floor(Math.random()*pool.length)].stock_id;let d=new Date(Date.UTC(2021,0,1)+Math.random()*(Date.now()-Date.UTC(2021,0,1)-120*86400000));let begin=new Date(d.getTime()-400*86400000),end=new Date(d.getTime()+100*86400000);let rows=await request("TaiwanStockPrice",{data_id:id,start_date:begin.toISOString().slice(0,10),end_date:end.toISOString().slice(0,10)});let a=rows.map(x=>({date:x.date,o:Number(x.open),h:Number(x.max),l:Number(x.min),c:Number(x.close),v:Number(x.Trading_Volume)})).filter(x=>x.date&&[x.o,x.h,x.l,x.c,x.v].every(Number.isFinite)&&x.c>0).sort((a,b)=>a.date.localeCompare(b.date));let first=a.findIndex(x=>x.date>=d.toISOString().slice(0,10));if(first<60||a.length-first<10)throw Error("歷史資料不足，請再抽一次");data=a;stockId=id;shown=false;startIdx=first-1;realMode=true;$("status").textContent="FinMind 真實日K｜盲測模式";reset();}catch(e){$("status").textContent="載入失敗："+e.message+"；請重試或輸入 Token";}finally{loading=false;$("load").disabled=false;}}
 function rnd(){
  seed=(seed*1664525+1013904223)>>>0;
  return seed/4294967296;
@@ -129,10 +116,10 @@ function current(){return data[idx].c}
 function unreal(){return pos*(current()-avg)}
 function equity(){return capital+real+unreal()}
 function available(){
- return Math.max(0,equity()-Math.abs(pos)*current());
+ return Math.max(0,equity()*(margin?2.5:1)-Math.abs(pos)*current());
 }
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
-function ratio(r){
+function ratio(r){if(!data.length||loading)return;
  qty.value=Math.max(1,Math.floor(available()*r/(current()*1.001425)));
 }
 function record(s){
@@ -141,6 +128,7 @@ function record(s){
  $("log").prepend(d);
 }
 function order(side){
+ if(loading||!data.length||shown)return;
  let n=Math.floor(Number(qty.value));
  if(!Number.isFinite(n)||n<=0)return;
  let p=current();
@@ -150,7 +138,7 @@ function order(side){
  let fee=closing*p*(pos>0?.002925:.001425);
  real+=gain-fee;
  trades++;if(gain-fee>0)wins++;
- pos+=side*closing;
+ pos+=side*closing; marks.push({idx,side,p});
  n-=closing;
  if(!pos)avg=0;
  record("減倉 "+closing+" 股");
@@ -160,21 +148,18 @@ function order(side){
  record("可用資金不足");draw();return;
  }
  avg=(Math.abs(pos)*avg+n*p)/(Math.abs(pos)+n);
- pos+=side*n;
+ pos+=side*n; marks.push({idx,side,p});
  real-=n*p*(side>0?.001425:.002925);
  record((side>0?"買進 ":"放空 ")+n+" 股 @ "+p.toFixed(2));
  }
  draw();
 }
-function closeAll(){
+function closeAll(){if(!data.length||loading)return;
  if(!pos)return;
  qty.value=Math.abs(pos);
  order(-Math.sign(pos));
 }
-function update(){
- let p=current(),m=idx%270;
- $("clock").textContent=realMode?data[idx].date:String(9+Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
- $("price").textContent=p.toFixed(2);
+function update(){let p=current();$("clock").textContent=shown?data[idx].date:"第 "+(idx-startIdx+1)+" 根";$("symbol").textContent=shown?stockId:"????";$("margin").textContent="融資："+(margin?"開（2.5倍）":"關");$("price").textContent=p.toFixed(2);
  $("equity").textContent=fmt(equity());
  $("real").textContent=fmt(real);
  $("unreal").textContent=fmt(unreal());
@@ -199,6 +184,7 @@ function bars(){
  return a;
 }
 function draw(){
+ if(!data.length)return;
  update();
  let w=canvas.clientWidth,h=420,dpr=devicePixelRatio||1;
  canvas.width=w*dpr;canvas.height=h*dpr;
@@ -208,7 +194,7 @@ function draw(){
  let top=15,bottom=260;
  let hi=Math.max(...a.map(b=>b.h));
  let lo=Math.min(...a.map(b=>b.l));
- let pad=(hi-lo)*.1||1;
+ if(pos){hi=Math.max(hi,avg);lo=Math.min(lo,avg);}let pad=(hi-lo)*.1||1;
  hi+=pad;lo-=pad;
  const y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
  function line(points,color){
@@ -239,6 +225,7 @@ function draw(){
  });
  if(Number($("period").value)===0)
  line(a.map((b,i)=>[i*dx+dx/2,y(b.c)]),"#dfbd70");
+ marks.filter(m=>m.idx>=offset&&m.idx<=idx).forEach((m,j)=>{let x=(m.idx-offset+.5)*dx,Y=y(m.p);ctx.fillStyle=m.side>0?"#ff5964":"#28d39a";ctx.beginPath();ctx.moveTo(x,Y+(m.side>0?-7:7));ctx.lineTo(x-5,Y+(m.side>0?5:-5));ctx.lineTo(x+5,Y+(m.side>0?5:-5));ctx.fill();});if(pos){ctx.save();ctx.setLineDash([5,4]);line([[0,y(avg)],[cw,y(avg)]],pos>0?"#ff5964":"#28d39a");ctx.restore();ctx.fillStyle=pos>0?"#ff5964":"#28d39a";ctx.fillText("成本 "+avg.toFixed(2),4,y(avg)-5);}
  if(ma){
  [5,10,20,60].forEach((n,j)=>{
  let points=[];
@@ -279,6 +266,7 @@ function draw(){
  }
 }
 function step(){
+ if(loading||!data.length||shown)return;
  if(idx<data.length-1)idx++;
  else{stop();record("行情已播放完畢");}
  draw();
@@ -287,6 +275,7 @@ function stop(){
  clearInterval(timer);timer=null;$("play").textContent="播放";
 }
 function toggle(){
+ if(loading||!data.length||shown)return;
  if(timer){stop();return;}
  if(idx>=data.length-1)return;
  timer=setInterval(step,1000/Number($("speed").value));
@@ -294,10 +283,11 @@ function toggle(){
 }
 function restartTimer(){if(timer){stop();toggle();}}
 function reset(){
+ if(!data.length)return;marks=[];shown=false;
  stop();idx=startIdx;pos=0;avg=0;real=0;
  wins=0;trades=0;$("log").innerHTML="";draw();
 }
-generate();draw();stockList();loadReal();
+loadReal();
 window.addEventListener("resize",draw);
 </script>
 </body>
