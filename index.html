@@ -39,7 +39,7 @@ html,body,main,button,select,input,canvas,summary{touch-action:manipulation}butt
 <b>TRADE ARENA｜台股操盤室</b>
 <span id="clock"></span>
 </header>
-<div class="panel setup"><div class="row"><button id="load" onclick="loadReal()">隨機新行情</button><button onclick="reveal()">揭曉股票與日期</button><button id="margin" onclick="margin=!margin;draw()">融資：關</button></div><details class="tokenbox"><summary>API 設定</summary><input id="token" type="password" placeholder="FinMind Token（選填）" autocomplete="off"></details><small id="status">等待真實行情</small></div><h2><span id="symbol">????</span> <span id="price"></span></h2>
+<div class="panel setup"><div class="row"><button id="load" onclick="loadReal()">隨機新行情</button><button onclick="reveal()">揭曉股名／代號</button><button id="margin" onclick="margin=!margin;draw()">融資：關</button></div><details class="tokenbox"><summary>API 設定</summary><input id="token" type="password" placeholder="FinMind Token（選填）" autocomplete="off"></details><small id="status">等待真實行情</small></div><h2><span id="symbol">????</span> <span id="price"></span></h2>
 <div class="row">
 <select id="period"><option value="270">日K</option></select>
 <button onclick="ma=!ma;draw()">均線</button>
@@ -161,7 +161,7 @@ function closeAll(){if(!data.length||loading)return;
  qty.value=Math.abs(pos)/1000;
  order(-Math.sign(pos));
 }
-function update(){if(equity()<=0){stop();pos=0;avg=0;capital=1000000;real=0;record("資產歸零，重新補入 100 萬元");}let p=current();$("clock").textContent=shown?data[idx].date:"第 "+(idx-startIdx+1)+" 根";$("symbol").textContent=shown?stockId:"????";$("margin").textContent="融資："+(margin?"開（2.5倍）":"關");$("price").textContent=p.toFixed(2);
+function update(){if(equity()<=0){stop();pos=0;avg=0;capital=1000000;real=0;record("資產歸零，重新補入 100 萬元");}let p=current();$("clock").textContent=shown?data[idx].date:"第 "+(idx-startIdx+1)+" 根";$("symbol").textContent=shown?(stockId+" "+(pool.find(x=>x.stock_id===stockId)?.stock_name||"")):"????";$("margin").textContent="融資："+(margin?"開（2.5倍）":"關");$("price").textContent=p.toFixed(2);
  $("equity").textContent=fmt(equity());
  $("real").textContent=fmt(real);
  $("unreal").textContent=fmt(unreal());
