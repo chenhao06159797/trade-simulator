@@ -31,15 +31,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif;back
  
 html,body{height:100%;overflow:hidden}main{height:100dvh;display:flex;flex-direction:column;gap:4px;padding:6px 8px max(6px,env(safe-area-inset-bottom));overflow:hidden}main>*{flex-shrink:0}header{padding:4px 0;margin:0;font-size:12px}.setup{padding:3px 5px;margin:0;position:relative}.setup .row{margin:0}.setup button{padding:6px 3px;font-size:11px}.tokenbox{position:absolute;right:5px;bottom:2px;font-size:10px;color:#aabbd0}.tokenbox[open]{z-index:5;background:#1c2a3c;padding:8px;border-radius:6px}.tokenbox input{width:180px}#status{margin:3px 0;font-size:10px;padding-right:60px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h2{margin:0}#price{font-size:23px}.row{margin:0;gap:4px}button,select,input{padding:7px 3px;font-size:12px}.legend{margin:0 2px;font-size:10px}canvas{flex:1 1 0;min-height:100px;height:0;width:100%;margin:0}.account{padding:6px 8px;margin:0;display:grid;grid-template-columns:1fr 1.5fr;column-gap:8px;align-items:center}.account>small{grid-column:1;font-size:10px}.account #equity{grid-column:1;font-size:23px;margin:0}.account .stats{grid-column:2;grid-row:1/3;gap:3px 5px;font-size:10px}.buy,.sell{padding:10px 3px;font-size:16px}.history{position:relative;font-size:10px;color:#aabbd0}.history[open] #log{position:absolute;bottom:18px;left:0;right:0;background:#172232;border:1px solid #34465d;padding:8px;z-index:8;max-height:160px}#qty{width:65px} @media(max-height:620px){header,.legend{display:none}.account #equity{font-size:19px}.buy,.sell{padding:6px 3px}button,select,input{padding:5px 2px}}
 html,body{margin:0;overflow:hidden;height:100%}main{height:var(--vh,100dvh);max-height:var(--vh,100dvh);padding:4px 6px max(4px,env(safe-area-inset-bottom));gap:3px}canvas{flex:1 1 0px;min-height:0;height:0;max-height:none;display:block}main>.row{flex:0 0 auto}main>.row button,main>.row select{min-height:30px}.account{padding:5px 7px}.account #equity{font-size:clamp(16px,5vw,23px);overflow-wrap:anywhere}.account .stats{font-size:10px}.lotunit{align-self:center;font-size:11px;color:#aabbd0}#qty{width:64px;min-width:0}.buy,.sell{min-height:40px!important}.history{line-height:13px} @media(max-height:550px){main{gap:2px}.setup button{padding:3px}.account .stats{font-size:9px}.buy,.sell{min-height:30px!important}main>.row button,main>.row select{min-height:24px;padding:3px}#price{font-size:18px}}
-html,body,main,button,select,input,canvas,summary{touch-action:manipulation}button,canvas,summary{-webkit-user-select:none;user-select:none}input,select{font-size:16px!important}</style>
+html,body,main,button,select,input,canvas,summary{touch-action:manipulation}button,canvas,summary{-webkit-user-select:none;user-select:none}input,select{font-size:16px!important}.quotehead{display:flex;align-items:baseline;gap:7px;white-space:nowrap}.quotehead #stockname{font-size:17px;color:#e6edf7;font-weight:600}.quotehead #symbol{font-size:15px}.quotehead #price{font-size:23px}.quotehead [hidden]{display:none!important}</style>
 </head>
 <body>
 <main>
 <header>
-<b>TRADE ARENA｜台股操盤室</b>
+<b>TRADE ARENA｜台股操盤室 V3.9</b>
 <span id="clock"></span>
 </header>
-<div class="panel setup"><div class="row"><button id="load" onclick="loadReal()">隨機新行情</button><button onclick="reveal()">揭曉股名／代號</button><button id="margin" onclick="margin=!margin;draw()">融資：關</button></div><details class="tokenbox"><summary>API 設定</summary><input id="token" type="password" placeholder="FinMind Token（選填）" autocomplete="off"></details><small id="status">等待真實行情</small></div><h2><span id="symbol">????</span> <span id="price"></span></h2>
+<div class="panel setup"><div class="row"><button id="load" onclick="loadReal()">隨機新行情</button><button onclick="reveal()">揭曉股名／代號</button><button id="margin" onclick="margin=!margin;draw()">融資：關</button></div><details class="tokenbox"><summary>API 設定</summary><input id="token" type="password" placeholder="FinMind Token（選填）" autocomplete="off"></details><small id="status">等待真實行情</small></div><h2 class="quotehead"><span id="symbol">????</span><span id="stockname" hidden></span><span id="price"></span></h2>
 <div class="row">
 <select id="period"><option value="270">日K</option></select>
 <button onclick="ma=!ma;draw()">均線</button>
@@ -161,7 +161,7 @@ function closeAll(){if(!data.length||loading)return;
  qty.value=Math.abs(pos)/1000;
  order(-Math.sign(pos));
 }
-function update(){if(equity()<=0){stop();pos=0;avg=0;capital=1000000;real=0;record("資產歸零，重新補入 100 萬元");}let p=current();$("clock").textContent=shown?data[idx].date:"第 "+(idx-startIdx+1)+" 根";$("symbol").textContent=shown?(stockId+" "+(pool.find(x=>x.stock_id===stockId)?.stock_name||"")):"????";$("margin").textContent="融資："+(margin?"開（2.5倍）":"關");$("price").textContent=p.toFixed(2);
+function update(){if(equity()<=0){stop();pos=0;avg=0;capital=1000000;real=0;record("資產歸零，重新補入 100 萬元");}let p=current();$("clock").textContent=shown?data[idx].date:"第 "+(idx-startIdx+1)+" 根";$("symbol").textContent=shown?stockId:"????";$("stockname").hidden=!shown;$("stockname").textContent=shown?(pool.find(x=>String(x.stock_id)===String(stockId))?.stock_name||"股名未取得"):"";$("margin").textContent="融資："+(margin?"開（2.5倍）":"關");$("price").textContent=p.toFixed(2);
  $("equity").textContent=fmt(equity());
  $("real").textContent=fmt(real);
  $("unreal").textContent=fmt(unreal());
