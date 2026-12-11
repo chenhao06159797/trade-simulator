@@ -26,7 +26,9 @@ canvas{width:100%;height:420px;background:#141410;display:block}
 .down{color:#36b987}
 input{width:90px}
 #log{font-size:12px;max-height:130px;overflow:auto}
-body{background:#101722;color:#e2e8f0}header{color:#dbeafe;border-color:#334155}.panel{background:#172232;border-color:#334155}button,select,input{background:#243247;color:#e2e8f0;border-color:#475569}canvas{background:#101722}.buy{background:#b83240}.sell{background:#16805b}small{color:#94a3b8}</style>
+body{background:#101722;color:#e2e8f0}header{color:#dbeafe;border-color:#334155}.panel{background:#172232;border-color:#334155}button,select,input{background:#243247;color:#e2e8f0;border-color:#475569}canvas{background:#101722}.buy{background:#b83240}.sell{background:#16805b}small{color:#94a3b8} 
+body{font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif;background:#0b111b;color:#e6edf7;font-variant-numeric:tabular-nums}main{padding:12px;max-width:900px}header{font-size:13px;letter-spacing:.4px;border-bottom:1px solid #263448;padding:12px 0;margin-bottom:12px}header span{color:#9fb3cc;font-size:11px}.panel{background:#131e2d;border:1px solid #28384c;border-radius:12px;padding:14px;margin:10px 0}.row{gap:6px;margin:9px 0}button,select,input{border-radius:8px;background:#1c2a3c;border:1px solid #34465d;padding:11px 5px;font-size:13px;min-width:0}button{font-weight:600}button:disabled{opacity:.45}#qty{width:76px}#price{font-size:30px;letter-spacing:-.7px}#symbol{font-size:13px;color:#91a6bf}#equity{font-size:32px;letter-spacing:-1px;margin:6px 0 14px}.stats{gap:12px;color:#aabbd0}.stats b{color:#e6edf7}.stats b.up{color:#ff6575}.stats b.down{color:#31c49a}.buy,.sell{font-size:17px;padding:14px 5px}.buy{background:#a92e43;border-color:#d34d60}.sell{background:#08775c;border-color:#169d7a}.flat{background:#263448}canvas{height:440px;background:#0e1724;border:1px solid #28384c;border-radius:10px;margin:8px 0}#status{display:block;margin-top:8px;font-size:11px}#log div{padding:7px 0;border-bottom:1px solid #263448}.legend{display:flex;gap:12px;font-size:11px;color:#9fb3cc;margin:8px 2px}
+</style>
 </head>
 <body>
 <main>
@@ -41,7 +43,7 @@ body{background:#101722;color:#e2e8f0}header{color:#dbeafe;border-color:#334155}
 <button onclick="mac=!mac;draw()">MACD</button>
 <button onclick="reset()">重新回放</button>
 </div>
-<small>MA5／MA10／MA20／MA60</small>
+<div class="legend"><span style="color:#c2c7dc">MA5</span><span style="color:#ae80be">MA10</span><span style="color:#6c9d91">MA20</span><span style="color:#e5b74f">MA60</span><span style="margin-left:auto">日線 · 自動縮放</span></div>
 <canvas id="chart"></canvas>
 <div class="panel">
 <small>總資產 TWD</small>
@@ -96,7 +98,7 @@ let seed=8039,realMode=true,startIdx=0,loading=false,margin=false,marks=[],stock
 const api="https://api.finmindtrade.com/api/v4/data";
 async function request(dataset,params={}){const q=new URLSearchParams({dataset,...params});if($("token").value.trim())q.set("token",$("token").value.trim());const res=await fetch(api+"?"+q);if(!res.ok)throw Error("HTTP "+res.status);const j=await res.json();if(j.status!==200||!Array.isArray(j.data))throw Error(j.msg||"資料格式錯誤");return j.data;}
 function reveal(){if(data.length&&!loading){stop();shown=true;draw();}}
-async function loadReal(){if(loading)return;loading=true;stop();$("load").disabled=true;$("status").textContent="載入真實行情中…";try{if(!pool.length)pool=(await request("TaiwanStockInfo")).filter(x=>x.type==="twse"&&/^[1-9][0-9]{3}$/.test(x.stock_id));if(!pool.length)throw Error("無上市股票清單");let found=false;for(let attempt=0;attempt<15;attempt++){$("status").textContent="篩選成交金額 ≥ 1 億｜第 "+(attempt+1)+" 次";let id=pool[Math.floor(Math.random()*pool.length)].stock_id;let d=new Date(Date.UTC(2021,0,1)+Math.random()*(Date.now()-Date.UTC(2021,0,1)-120*86400000));let begin=new Date(d.getTime()-400*86400000),end=new Date(d.getTime()+100*86400000);let rows=await request("TaiwanStockPrice",{data_id:id,start_date:begin.toISOString().slice(0,10),end_date:end.toISOString().slice(0,10)});let a=rows.map(x=>({date:x.date,o:Number(x.open),h:Number(x.max),l:Number(x.min),c:Number(x.close),v:Number(x.Trading_Volume),money:x.Trading_money==null?NaN:Number(x.Trading_money)})).filter(x=>x.date&&[x.o,x.h,x.l,x.c,x.v].every(Number.isFinite)&&x.c>0).sort((a,b)=>a.date.localeCompare(b.date));let first=a.findIndex(x=>x.date>=d.toISOString().slice(0,10));if(first<60||a.length-first<10)continue;const prior=a.slice(first-20,first);if(prior.length!==20||prior.some(x=>!Number.isFinite(x.money)||x.money<0)||prior.reduce((sum,x)=>sum+x.money,0)/20<100000000)continue;if(data.length&&pos){let p=current(),gain=Math.abs(pos)*(p-avg)*Math.sign(pos),fee=Math.abs(pos)*p*(pos>0?.002925:.001425);real+=gain-fee;trades++;if(gain-fee>0)wins++;pos=0;avg=0;}data=a;stockId=id;shown=false;startIdx=first-1;realMode=true;$("status").textContent="FinMind 真實日K｜近20日均成交額 ≥ 1億";reset();found=true;break;}if(!found)throw Error("15次抽選未找到符合條件的行情");}catch(e){$("status").textContent="載入失敗："+e.message+"；請重試或輸入 Token";}finally{loading=false;$("load").disabled=false;}}
+async function loadReal(){if(loading)return;loading=true;stop();$("load").disabled=true;$("status").textContent="載入真實行情中…";try{if(!pool.length)pool=(await request("TaiwanStockInfo")).filter(x=>x.type==="twse"&&/^[1-9][0-9]{3}$/.test(x.stock_id));if(!pool.length)throw Error("無上市股票清單");let found=false;for(let attempt=0;attempt<15;attempt++){$("status").textContent="篩選成交金額 ≥ 1 億｜第 "+(attempt+1)+" 次";let id=pool[Math.floor(Math.random()*pool.length)].stock_id;let d=new Date(Date.UTC(2021,0,1)+Math.random()*(Date.now()-Date.UTC(2021,0,1)-120*86400000));let begin=new Date(d.getTime()-400*86400000),end=new Date(d.getTime()+100*86400000);let rows=await request("TaiwanStockPrice",{data_id:id,start_date:begin.toISOString().slice(0,10),end_date:end.toISOString().slice(0,10)});let a=rows.map(x=>({date:x.date,o:Number(x.open),h:Math.max(Number(x.max),Number(x.open),Number(x.close)),l:Math.min(Number(x.min),Number(x.open),Number(x.close)),c:Number(x.close),v:Number(x.Trading_Volume),money:x.Trading_money==null?NaN:Number(x.Trading_money)})).filter(x=>x.date&&[x.o,x.h,x.l,x.c,x.v].every(Number.isFinite)&&x.c>0).sort((a,b)=>a.date.localeCompare(b.date));let first=a.findIndex(x=>x.date>=d.toISOString().slice(0,10));if(first<60||a.length-first<10)continue;const prior=a.slice(first-20,first);if(prior.length!==20||prior.some(x=>!Number.isFinite(x.money)||x.money<0)||prior.reduce((sum,x)=>sum+x.money,0)/20<100000000)continue;if(data.length&&pos){let p=current(),gain=Math.abs(pos)*(p-avg)*Math.sign(pos),fee=Math.abs(pos)*p*(pos>0?.002925:.001425);real+=gain-fee;trades++;if(gain-fee>0)wins++;pos=0;avg=0;}data=a;stockId=id;shown=false;startIdx=first-1;realMode=true;$("status").textContent="FinMind 真實日K｜近20日均成交額 ≥ 1億";reset();found=true;break;}if(!found)throw Error("15次抽選未找到符合條件的行情");}catch(e){$("status").textContent="載入失敗："+e.message+"；請重試或輸入 Token";}finally{loading=false;$("load").disabled=false;}}
 function rnd(){
  seed=(seed*1664525+1013904223)>>>0;
  return seed/4294967296;
@@ -186,15 +188,15 @@ function bars(){
 function draw(){
  if(!data.length)return;
  update();
- let w=canvas.clientWidth,h=420,dpr=devicePixelRatio||1;
+ let w=canvas.clientWidth,h=440,dpr=devicePixelRatio||1;
  canvas.width=w*dpr;canvas.height=h*dpr;
  ctx.scale(dpr,dpr);
  let all=bars(),a=all.slice(-65),offset=all.length-a.length;
- let cw=w-52,dx=cw/a.length;
- let top=15,bottom=260;
+ let cw=w-62,dx=cw/a.length;
+ let top=18,bottom=260,volTop=282,volBottom=340;
  let hi=Math.max(...a.map(b=>b.h));
  let lo=Math.min(...a.map(b=>b.l));
- if(pos){hi=Math.max(hi,avg);lo=Math.min(lo,avg);}let pad=(hi-lo)*.1||1;
+ if(pos){hi=Math.max(hi,avg);lo=Math.min(lo,avg);}if(ma){for(const n of [5,10,20,60])for(let i=0;i<a.length;i++){let end=offset+i+1;if(end>=n){let v=all.slice(end-n,end).reduce((s,b)=>s+b.c,0)/n;hi=Math.max(hi,v);lo=Math.min(lo,v);}}}let pad=Math.max((hi-lo)*.10,hi*.005,.01);
  hi+=pad;lo-=pad;
  const y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
  function line(points,color){
@@ -206,9 +208,9 @@ function draw(){
  ctx.font="11px Arial";
  for(let i=0;i<6;i++){
  let p=hi-(hi-lo)*i/5,Y=y(p);
- line([[0,Y],[cw,Y]],"#343129");
- ctx.fillStyle="#aaa18d";
- ctx.fillText(p.toFixed(1),cw+4,Y+4);
+ line([[0,Y],[cw,Y]],"#263548");
+ ctx.fillStyle="#9aafc8";
+ ctx.fillText(p.toFixed(p<100?2:1),cw+4,Y+4);
  }
  let vmax=Math.max(1,...a.map(b=>b.v));
  a.forEach((b,i)=>{
@@ -216,16 +218,15 @@ function draw(){
  let color=b.c>=b.o?"#e85b53":"#30a879";
  ctx.fillStyle=color;ctx.strokeStyle=color;
  if(Number($("period").value)!==0){
- ctx.beginPath();ctx.moveTo(x,y(b.h));
+ ctx.save();ctx.beginPath();ctx.rect(0,top,cw,bottom-top);ctx.clip();ctx.beginPath();ctx.moveTo(x,y(b.h));
  ctx.lineTo(x,y(b.l));ctx.stroke();
- ctx.fillRect(x-dx*.32,Math.min(y(b.o),y(b.c)),dx*.64,Math.max(1,Math.abs(y(b.o)-y(b.c))));
+ ctx.fillRect(x-dx*.32,Math.min(y(b.o),y(b.c)),dx*.64,Math.max(1,Math.abs(y(b.o)-y(b.c))));ctx.restore();
  }
- let vh=b.v/vmax*53;
- ctx.fillRect(x-dx*.32,330-vh,dx*.64,vh);
+ let vh=Math.max(0,Math.min(1,b.v/vmax))*(volBottom-volTop-5);ctx.save();ctx.beginPath();ctx.rect(0,volTop,cw,volBottom-volTop);ctx.clip();ctx.fillRect(x-dx*.32,volBottom-vh,dx*.64,vh);ctx.restore();
  });
  if(Number($("period").value)===0)
  line(a.map((b,i)=>[i*dx+dx/2,y(b.c)]),"#dfbd70");
- marks.filter(m=>m.idx>=offset&&m.idx<=idx).forEach((m,j)=>{let x=(m.idx-offset+.5)*dx,Y=y(m.p);ctx.fillStyle=m.side>0?"#ff5964":"#28d39a";ctx.beginPath();ctx.moveTo(x,Y+(m.side>0?-7:7));ctx.lineTo(x-5,Y+(m.side>0?5:-5));ctx.lineTo(x+5,Y+(m.side>0?5:-5));ctx.fill();});if(pos){ctx.save();ctx.setLineDash([5,4]);line([[0,y(avg)],[cw,y(avg)]],pos>0?"#ff5964":"#28d39a");ctx.restore();ctx.fillStyle=pos>0?"#ff5964":"#28d39a";ctx.fillText("成本 "+avg.toFixed(2),4,y(avg)-5);}
+ ctx.save();ctx.beginPath();ctx.rect(0,top,cw,bottom-top);ctx.clip();marks.filter(m=>m.idx>=offset&&m.idx<=idx).forEach((m,j)=>{let x=(m.idx-offset+.5)*dx,Y=y(m.p);ctx.fillStyle=m.side>0?"#ff5964":"#28d39a";ctx.beginPath();ctx.moveTo(x,Y+(m.side>0?-7:7));ctx.lineTo(x-5,Y+(m.side>0?5:-5));ctx.lineTo(x+5,Y+(m.side>0?5:-5));ctx.fill();});if(pos){ctx.save();ctx.setLineDash([5,4]);line([[0,y(avg)],[cw,y(avg)]],pos>0?"#ff5964":"#28d39a");ctx.restore();ctx.fillStyle=pos>0?"#ff5964":"#28d39a";ctx.fillText("成本 "+avg.toFixed(2),4,y(avg)-5);}ctx.restore();
  if(ma){
  [5,10,20,60].forEach((n,j)=>{
  let points=[];
@@ -242,8 +243,8 @@ function draw(){
  ctx.restore();
  });
  }
- ctx.fillStyle="#aaa18d";
- ctx.fillText("成交量",cw+3,310);
+ ctx.fillStyle="#9aafc8";
+ line([[0,volTop],[w,volTop]],"#34465d");line([[0,volBottom+5],[w,volBottom+5]],"#34465d");ctx.fillText("成交量",cw+3,volTop+13);ctx.fillText((vmax/1000).toFixed(0)+"張",cw+3,volTop+28);
  if(mac){
  let e12=all[0].c,e26=e12,dea=0;
  let m=all.map(b=>{
@@ -254,7 +255,7 @@ function draw(){
  return {dif,dea,hist:(dif-dea)*2};
  }).slice(-a.length);
  let max=Math.max(.01,...m.flatMap(b=>[Math.abs(b.dif),Math.abs(b.dea),Math.abs(b.hist)]));
- let mid=378,scale=32/max;
+ let mid=394,scale=34/max;ctx.save();ctx.beginPath();ctx.rect(0,352,cw,86);ctx.clip();
  line([[0,mid],[cw,mid]],"#444");
  m.forEach((b,i)=>{
  ctx.fillStyle=b.hist>=0?"#d75049":"#25966e";
@@ -262,7 +263,7 @@ function draw(){
  });
  line(m.map((b,i)=>[i*dx+dx/2,mid-b.dif*scale]),"#e5b74f");
  line(m.map((b,i)=>[i*dx+dx/2,mid-b.dea*scale]),"#a0a8d2");
- ctx.fillStyle="#aaa18d";ctx.fillText("MACD",cw+3,380);
+ ctx.restore();ctx.fillStyle="#9aafc8";ctx.fillText("MACD",cw+3,365);
  }
 }
 function step(){
