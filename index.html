@@ -36,7 +36,7 @@ html,body,main,button,select,input,canvas,summary{touch-action:manipulation}butt
 <body>
 <main>
 <header>
-<b>TRADE ARENA｜台股操盤室 V4.5</b>
+<b>TRADE ARENA｜台股操盤室 V4.6</b>
 <span id="clock"></span>
 </header>
 <div class="panel setup"><div class="row"><button id="load" onclick="loadReal()">隨機新行情</button><button onclick="reveal()">揭曉股名／代號</button><button onclick="openAudit()">資料檢測</button><button id="margin" onclick="margin=!margin;draw()">融資：關</button></div><details class="tokenbox"><summary>API 設定</summary><input id="token" type="password" placeholder="FinMind Token（選填）" autocomplete="off"></details><small id="status">等待真實行情</small></div><h2 class="quotehead"><span id="symbol">????</span><span id="stockname" hidden></span><span id="price"></span></h2>
@@ -123,7 +123,7 @@ async function runAudit(){
  }}finally{auditRunning=false;$("auditStart").disabled=false;$("auditStop").disabled=true;$("load").disabled=false;if(auditCancel)$("auditSummary").textContent+="｜已停止，剩餘未測";else if(done===jobs.length)$("auditSummary").textContent+="｜檢測完成";}
 }
 function reveal(){if(data.length&&!loading){stop();shown=true;draw();}}
-async function loadReal(){if(loading)return;loading=true;stop();$("load").disabled=true;$("load").textContent="抽選中…";canvas.style.opacity=".35";$("status").textContent="載入真實行情中…";try{if(!pool.length)pool=(await request("TaiwanStockInfo")).filter(x=>x.type==="twse"&&/^[1-9][0-9]{3}$/.test(x.stock_id));if(!pool.length)throw Error("無上市股票清單");const candidates=pool.filter(x=>x.stock_id!==stockId);if(!candidates.length)throw Error("沒有其他可抽選股票");let found=false;const tried=new Set();for(let attempt=0;attempt<15;attempt++){$("status").textContent="篩選成交金額 ≥ 1 億｜第 "+(attempt+1)+" 次";const remaining=candidates.filter(x=>!tried.has(x.stock_id));if(!remaining.length)break;let id=remaining[Math.floor(Math.random()*remaining.length)].stock_id;tried.add(id);let earliest=new Date();earliest.setUTCFullYear(earliest.getUTCFullYear()-10);let d=new Date(earliest.getTime()+Math.random()*(Date.now()-earliest.getTime()-120*86400000));let begin=new Date(d.getTime()-400*86400000),end=new Date(d.getTime()+100*86400000);let rows;try{rows=await request("TaiwanStockPrice",{data_id:id,start_date:begin.toISOString().slice(0,10),end_date:end.toISOString().slice(0,10)});}catch(e){if(/HTTP 4|API 4|Load failed|Failed to fetch|連線逾時/i.test(e.message))throw e;continue;}let a=rows.map(x=>({date:x.date,o:Number(x.open),h:Math.max(Number(x.max),Number(x.open),Number(x.close)),l:Math.min(Number(x.min),Number(x.open),Number(x.close)),c:Number(x.close),v:Number(x.Trading_Volume),money:x.Trading_money==null?NaN:Number(x.Trading_money)})).filter(x=>x.date&&[x.o,x.h,x.l,x.c,x.v].every(Number.isFinite)&&x.c>0).sort((a,b)=>a.date.localeCompare(b.date));let first=a.findIndex(x=>x.date>=d.toISOString().slice(0,10));if(first<60||a.length-first<10)continue;const prior=a.slice(first-20,first);if(prior.length!==20||prior.some(x=>!Number.isFinite(x.money)||x.money<0)||prior.reduce((sum,x)=>sum+x.money,0)/20<100000000)continue;if(data.length&&pos){let p=current(),gain=Math.abs(pos)*(p-avg)*Math.sign(pos),fee=Math.abs(pos)*p*(pos>0?.002925:.001425);real+=gain-fee;trades++;if(gain-fee>0)wins++;pos=0;avg=0;}data=a;stockId=id;shown=false;startIdx=first-1;realMode=true;$("status").textContent="FinMind 真實日K｜近20日均成交額 ≥ 1億";reset();found=true;break;}if(!found)throw Error("15次抽選未找到符合條件的行情");}catch(e){$("status").textContent="未切換（仍為原行情）："+e.message+"；請重試或輸入 Token";}finally{loading=false;$("load").disabled=false;$("load").textContent="隨機新行情";canvas.style.opacity="1";}}
+async function loadReal(){if(loading)return;loading=true;stop();$("load").disabled=true;$("load").textContent="抽選中…";canvas.style.opacity=".35";$("status").textContent="載入真實行情中…";try{if(!pool.length)pool=(await request("TaiwanStockInfo")).filter(x=>x.type==="twse"&&/^[1-9][0-9]{3}$/.test(x.stock_id));if(!pool.length)throw Error("無上市股票清單");const candidates=pool.filter(x=>x.stock_id!==stockId);if(!candidates.length)throw Error("沒有其他可抽選股票");let found=false;const tried=new Set();for(let attempt=0;attempt<15;attempt++){$("status").textContent="篩選成交金額 ≥ 1 億｜第 "+(attempt+1)+" 次";const remaining=candidates.filter(x=>!tried.has(x.stock_id));if(!remaining.length)break;let id=remaining[Math.floor(Math.random()*remaining.length)].stock_id;tried.add(id);let earliest=new Date();earliest.setUTCFullYear(earliest.getUTCFullYear()-10);let d=new Date(earliest.getTime()+Math.random()*(Date.now()-earliest.getTime()-120*86400000));let begin=new Date(d.getTime()-400*86400000),end=new Date(d.getTime()+100*86400000);let rows;try{rows=await request("TaiwanStockPrice",{data_id:id,start_date:begin.toISOString().slice(0,10),end_date:end.toISOString().slice(0,10)});}catch(e){if(/HTTP 4|API 4|Load failed|Failed to fetch|連線逾時/i.test(e.message))throw e;continue;}let a=rows.map(x=>({date:x.date,o:Number(x.open),h:Math.max(Number(x.max),Number(x.open),Number(x.close)),l:Math.min(Number(x.min),Number(x.open),Number(x.close)),c:Number(x.close),v:Number(x.Trading_Volume),money:x.Trading_money==null?NaN:Number(x.Trading_money)})).filter(x=>x.date&&x.date>=begin.toISOString().slice(0,10)&&x.date<=end.toISOString().slice(0,10)&&[x.o,x.h,x.l,x.c,x.v].every(Number.isFinite)&&x.c>0).sort((a,b)=>a.date.localeCompare(b.date));let first=a.findIndex(x=>x.date>=d.toISOString().slice(0,10));if(first<60||a.length-first<10)continue;const prior=a.slice(first-20,first);if(prior.length!==20||prior.some(x=>!Number.isFinite(x.money)||x.money<0)||prior.reduce((sum,x)=>sum+x.money,0)/20<100000000)continue;if(data.length&&pos){let p=current(),gain=Math.abs(pos)*(p-avg)*Math.sign(pos),fee=Math.abs(pos)*p*(pos>0?.002925:.001425);real+=gain-fee;trades++;if(gain-fee>0)wins++;pos=0;avg=0;}data=a.slice(0,first+70);stockId=id;shown=false;startIdx=first-1;realMode=true;$("status").textContent="FinMind 真實日K｜近20日均成交額 ≥ 1億";reset();found=true;break;}if(!found)throw Error("15次抽選未找到符合條件的行情");}catch(e){$("status").textContent="未切換（仍為原行情）："+e.message+"；請重試或輸入 Token";}finally{loading=false;$("load").disabled=false;$("load").textContent="隨機新行情";canvas.style.opacity="1";}}
 function rnd(){
  seed=(seed*1664525+1013904223)>>>0;
  return seed/4294967296;
@@ -293,7 +293,7 @@ function draw(){
 }
 function step(){
  if(loading||!data.length||shown)return;
- if(idx<data.length-1)idx++;
+ if(idx<Math.min(data.length-1,startIdx+70))idx++;
  else{stop();record("行情已播放完畢");$("status").textContent="本段行情已播放完畢，請抽選新行情";}
  draw();
 }
@@ -303,7 +303,7 @@ function stop(){
 function toggle(){
  if(loading||!data.length||shown)return;
  if(timer){stop();return;}
- if(idx>=data.length-1)return;
+ if(idx>=Math.min(data.length-1,startIdx+70))return;
  timer=setInterval(step,1000/Number($("speed").value));
  $("play").textContent="暫停";
 }
